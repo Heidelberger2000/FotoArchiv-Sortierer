@@ -17,13 +17,24 @@ jobs:
     outputs:
       revision: ${{ steps.revision.outputs.sha }}
     steps:
+      - name: Select repository object format
+        shell: bash
+        run: |
+          case "${#GITHUB_SHA}" in
+            40) echo "GIT_DEFAULT_HASH=sha1" >> "$GITHUB_ENV" ;;
+            64) echo "GIT_DEFAULT_HASH=sha256" >> "$GITHUB_ENV" ;;
+            *) echo "Unsupported Git object format" >&2; exit 1 ;;
+          esac
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
           ref: ${{ github.ref }}
       - name: Record checked-out revision
         id: revision
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: |
+          revision="$(git rev-parse HEAD)"
+          test "$revision" = "$GITHUB_SHA"
+          echo "sha=$revision" >> "$GITHUB_OUTPUT"
       - name: Python tests (3.12)
         run: |
           docker run --rm -v "$PWD:/src:ro" -w /src python:3.12-slim sh -ec 'python -m pip install --only-binary=:all: -r requirements.txt -r requirements-test.txt; PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -v'
@@ -51,6 +62,14 @@ jobs:
       contents: read
       packages: write
     steps:
+      - name: Select repository object format
+        shell: bash
+        run: |
+          case "${#GITHUB_SHA}" in
+            40) echo "GIT_DEFAULT_HASH=sha1" >> "$GITHUB_ENV" ;;
+            64) echo "GIT_DEFAULT_HASH=sha256" >> "$GITHUB_ENV" ;;
+            *) echo "Unsupported Git object format" >&2; exit 1 ;;
+          esac
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
