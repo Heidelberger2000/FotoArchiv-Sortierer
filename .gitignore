@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+*.zip
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+storage/data/*
+!storage/data/HINWEIS.txt
+storage/photos/**
+!storage/photos/inbox/
+!storage/photos/sorted/
+!storage/photos/inbox/TESTORDNER.txt
+!storage/photos/sorted/ZIELORDNER.txt

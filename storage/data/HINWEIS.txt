@@ -1,0 +1,1 @@
+Persistente SQLite-Datenbank. Nie in Git veröffentlichen; vor Updates sichern.

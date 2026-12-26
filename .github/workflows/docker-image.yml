@@ -1,0 +1,71 @@
+name: Test and publish latest image
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fotoarchiv-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Python tests (3.12)
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src python:3.12-slim sh -ec 'python -m pip install --only-binary=:all: -r requirements.txt -r requirements-test.txt; PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -v'
+      - name: JavaScript syntax and Compose configuration
+        run: |
+          node --check app/static/app.js
+          docker compose config --quiet
+      - name: Build runtime and verify health
+        run: |
+          set -eu
+          docker build --pull -t fotoarchiv-sortierer:ci .
+          docker run -d --name fotoarchiv-ci --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,size=64m --tmpfs /data:rw,uid=1000,gid=1000,mode=0700 -p 127.0.0.1:18080:8080 fotoarchiv-sortierer:ci
+          trap 'docker logs fotoarchiv-ci; docker rm -f fotoarchiv-ci' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18080/health; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+  publish:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Set up QEMU for ARM64
+        uses: docker/setup-qemu-action@1f40c72289eff860ee54a304f1438e3cff362e0a # v4.3.0
+        with:
+          platforms: arm64
+      - name: Create Buildx builder
+        run: docker buildx create --use --name fotoarchiv-builder --driver docker-container
+      - name: Publish multi-architecture latest image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_ACTOR: ${{ github.actor }}
+          GITHUB_REPO: ${{ github.repository }}
+          REVISION: ${{ github.sha }}
+        run: |
+          set -eu
+          image="ghcr.io/${GITHUB_REPO,,}:latest"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker buildx build --pull --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.revision=$REVISION" \
+            --tag "$image" --push .
+          docker buildx imagetools inspect "$image"

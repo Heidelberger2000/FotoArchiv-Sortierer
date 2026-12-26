@@ -1,0 +1,9 @@
+# Allowlist: only files required by the production build.
+**
+!Dockerfile
+!requirements.txt
+!LICENSE
+!app/
+!app/**
+**/__pycache__/
+**/*.pyc
