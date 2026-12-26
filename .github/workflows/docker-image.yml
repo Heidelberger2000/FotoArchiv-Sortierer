@@ -14,10 +14,16 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      revision: ${{ steps.revision.outputs.sha }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+          ref: ${{ github.ref }}
+      - name: Record checked-out revision
+        id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Python tests (3.12)
         run: |
           docker run --rm -v "$PWD:/src:ro" -w /src python:3.12-slim sh -ec 'python -m pip install --only-binary=:all: -r requirements.txt -r requirements-test.txt; PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -v'
@@ -48,6 +54,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+          ref: ${{ github.ref }}
+      - name: Verify the tested revision
+        env:
+          TESTED_REVISION: ${{ needs.test.outputs.revision }}
+        run: |
+          test -n "$TESTED_REVISION"
+          test "$(git rev-parse HEAD)" = "$TESTED_REVISION"
       - name: Set up QEMU for ARM64
         uses: docker/setup-qemu-action@1f40c72289eff860ee54a304f1438e3cff362e0a # v4.3.0
         with:
@@ -59,7 +72,7 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_ACTOR: ${{ github.actor }}
           GITHUB_REPO: ${{ github.repository }}
-          REVISION: ${{ github.sha }}
+          REVISION: ${{ needs.test.outputs.revision }}
         run: |
           set -eu
           image="ghcr.io/${GITHUB_REPO,,}:latest"
