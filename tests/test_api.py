@@ -22,7 +22,7 @@ class APITest(unittest.TestCase):
             time.sleep(.025)
         self.fail('Background job timeout')
     def test_health_and_static_ui(self):
-        r=self.client.get('/health'); self.assertEqual(r.json(),{'status':'ok','version':'1.1.0'}); self.assertIn('frame-ancestors',r.headers['content-security-policy']); self.assertEqual(self.client.get('/').status_code,200); self.assertIn('FotoArchiv Sortierer',self.client.get('/').text); self.assertEqual(self.client.get('/static/app.js').status_code,200)
+        r=self.client.get('/health'); self.assertEqual(r.json(),{'status':'ok','version':'1.1.1'}); self.assertIn('frame-ancestors',r.headers['content-security-policy']); self.assertEqual(self.client.get('/').status_code,200); self.assertIn('FotoArchiv Sortierer',self.client.get('/').text); self.assertEqual(self.client.get('/static/app.js').status_code,200)
     def test_restart_read_mode(self):
         self.login(); self.assertEqual(self.client.post('/api/mode',headers=self.h,json={'mode':'write','password':'new-test-password!','acknowledge':True}).status_code,200); main.init(); self.assertEqual(self.client.get('/api/state').json()['mode'],'read')
     def test_full_workflow(self):

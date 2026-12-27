@@ -1,12 +1,12 @@
-# FotoArchiv Sortierer – V1.1.0
+# FotoArchiv Sortierer – V1.1.1
 
-**Release:** 26.12.2026 · © 2026 Heidelberger2000 (Entwicklername in der Web-Oberfläche einstellbar)
+**Release:** 27.12.2026 · © 2026 Heidelberger2000 (Entwicklername in der Web-Oberfläche einstellbar)
 
 Eigenständiges, lokal betriebenes Schwesterprojekt des FotoArchiv Wächters. Es verändert keine bestehende Wächter-Installation und benötigt keine Cloud-Konten. Die Anwendung erstellt eine nachvollziehbare Vorschau der Sortierung und kopiert oder verschiebt Fotos anhand frei kombinierbarer Kriterien. Sie ist kein Backup-Programm und löscht keine Duplikate automatisch.
 
 ## Installieren
 
-Die Installation über Synology DSM Container Manager ist in `README.md` beschrieben. Diese Ausgabe nutzt den lokalen NAS-Port 8091, die relative Projekt-Datenablage `storage/data` und standardmäßig den abgesonderten Testfotoordner `storage/photos`. Den tatsächlichen NAS-Freigabeordner einmalig in der Compose-Datei zuordnen. Benutzer, Modus, Scanpfade und Sortierregeln anschließend ausschließlich in der Web-Oberfläche verwalten.
+Die Installation über Synology DSM Container Manager ist in `README.md` beschrieben. Diese Ausgabe nutzt den lokalen NAS-Port 8091, das automatisch erstellte persistente Docker-Volume `sorter-data` (keine manuelle UID/GID-Angabe) und standardmäßig den abgesonderten Testfotoordner `storage/photos`. Den tatsächlichen NAS-Freigabeordner einmalig in der Compose-Datei zuordnen. Benutzer, Modus, Scanpfade und Sortierregeln anschließend ausschließlich in der Web-Oberfläche verwalten.
 
 ### Erstanmeldung
 
@@ -58,7 +58,7 @@ JPEG, PNG, WebP, TIFF, BMP, GIF, AVIF, HEIC/HEIF und verbreitete RAW-Endungen si
 
 Die Web-UI zeigt die Release-Version und den Aktualisierungsweg an. Vollautomatische Updates über den Browser sind bewusst nicht umgesetzt: kein Docker-Socket, keine Ausführung beliebiger hochgeladener Release-Dateien. Neue Releases werden am Docker-Host installiert. Eine sichere UI-Update-Automatisierung benötigt künftig einen separaten, vertrauenswürdigen Release-/Host-Updater.
 
-Vor Updates laufende Aufträge beenden und Lesemodus aktivieren. Dann `docker compose stop` und **Datenbankverzeichnis einschließlich SQLite-WAL/SHM-Dateien** sowie Foto-Mount separat auf ein unabhängiges Medium sichern. Bei einem neuen Release Compose-Einstellungen, `storage/data` und das gemountete Fotoarchiv behalten; danach `docker compose pull` und `docker compose up -d`. Erfolgskriterium: `/health` antwortet mit `{"status":"ok","version":"..."}`, Anmeldung und vorhandene Regeln funktionieren. Bei Problemen Container stoppen, vorherige Anwendungsversion und konsistentes Backup gemeinsam wiederherstellen.
+Vor Updates laufende Aufträge beenden und Lesemodus aktivieren. Dann `docker compose stop` und **Volume `sorter-data` einschließlich SQLite-WAL/SHM-Dateien** sowie Foto-Mount separat auf ein unabhängiges Medium sichern. Bei einem neuen Release Compose-Einstellungen, das Volume `sorter-data` und das gemountete Fotoarchiv behalten; danach `docker compose pull` und `docker compose up -d`. Erfolgskriterium: `/health` antwortet mit `{"status":"ok","version":"..."}`, Anmeldung und vorhandene Regeln funktionieren. Bei Problemen Container stoppen, vorherige Anwendungsversion und konsistentes Backup gemeinsam wiederherstellen.
 
 Im Proxmox-LXC-Betrieb (falls verwendet) können externe Bind-Mount-Inhalte von CT-Backups ausgeschlossen sein; separate Foto-/Datenbanksicherung und Restore-Test sind dann besonders wichtig. Für Docker in produktiven Umgebungen ist eine VM die bevorzugte Isolation. Es wird keine Änderung am Proxmox-Host vorgenommen.
 
@@ -73,4 +73,4 @@ python -m compileall -q app
 node --check app/static/app.js
 ```
 
-Docker-Abnahme nach Installation: im Container Manager den Projektstatus/Health-Status prüfen; im Browser `http://NAS-IP:8091/health` aufrufen. Optional per SSH: `docker compose config --quiet`, `docker compose ps`. Der Service soll `healthy` werden und die Antwort `{"status":"ok","version":"1.1.0"}` liefern. Ein Testscan mit mehreren Beispieldateien muss im Lesemodus keine Änderungen bewirken; Kopieren und Verschieben zunächst ausschließlich mit entbehrlichen Testfotos prüfen.
+Docker-Abnahme nach Installation: im Container Manager den Projektstatus/Health-Status prüfen; im Browser `http://NAS-IP:8091/health` aufrufen. Optional per SSH: `docker compose config --quiet`, `docker compose ps`. Der Service soll `healthy` werden und die Antwort `{"status":"ok","version":"1.1.1"}` liefern. Ein Testscan mit mehreren Beispieldateien muss im Lesemodus keine Änderungen bewirken; Kopieren und Verschieben zunächst ausschließlich mit entbehrlichen Testfotos prüfen.

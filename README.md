@@ -1,6 +1,6 @@
 # FotoArchiv Sortierer
 
-**Version 1.1.0 · 26.12.2026 · © 2026 Heidelberger2000**  
+**Version 1.1.1 · 27.12.2026 · © 2026 Heidelberger2000**  
 Grundversion für GitHub / GitHub Container Registry (GHCR). Ein eigenständiges Schwesterprojekt des FotoArchiv Wächters.
 
 Die lokale Webanwendung organisiert Fotos nach kombinierbaren Regeln. Keine Cloud-Übertragung, keine EXIF-Standortübermittlung, keine automatische Löschung von Duplikaten. Für Docker und Synology Container Manager. Die Anwendung wird als fertiges Container-Image mit dem Tag **`latest`** bereitgestellt; keine `.env`-Datei erforderlich.
@@ -20,7 +20,7 @@ Die Schärfebewertung ist heuristisch, nicht KI-gestützt. GPS ist ein Offline-K
 
 ### Voraussetzungen
 
-DSM mit Container Manager, freier NAS-Port 8091, ein NAS mit unterstützter 64-Bit-Architektur (AMD64 oder ARM64; kompatibles Gerät vorausgesetzt). Für Download des Images Internetzugang zu `ghcr.io`. Ein eigenes eingeschränktes DSM-Dienstkonto mit gezielten Rechten auf Foto- und Datenordner. Auf dem NAS wird nichts kompiliert.
+DSM mit Container Manager, freier NAS-Port 8091, ein NAS mit unterstützter 64-Bit-Architektur (AMD64 oder ARM64; kompatibles Gerät vorausgesetzt). Für Download des Images Internetzugang zu `ghcr.io`. Der Fotoordner muss für den eingeschränkten Containerbenutzer entsprechend dem gewünschten Betrieb zugänglich sein. Keine manuelle UID/GID-Konfiguration und keine .env-Datei. Auf dem NAS wird nichts kompiliert.
 
 ### 1. Projektordner vorbereiten
 
@@ -30,13 +30,12 @@ Lege in File Station einen Ordner an, z. B. `/volume1/docker/fotoarchiv-sortiere
 fotoarchiv-sortierer/
 ├── docker-compose.yml
 └── storage/
-    ├── data/
     └── photos/
         ├── inbox/
         └── sorted/
 ```
 
-Die Standardkonfiguration verwendet diese Testordner und greift nicht auf deine bestehende Fotofreigabe zu. Zum Test einige **Kopien** von Fotos unter `storage/photos/inbox/` ablegen. Die SQLite-Datenbank entsteht in `storage/data` und muss über Updates erhalten bleiben.
+Die Standardkonfiguration verwendet diese Testordner und greift nicht auf deine bestehende Fotofreigabe zu. Zum Test einige **Kopien** von Fotos unter `storage/photos/inbox/` ablegen. Die SQLite-Datenbank wird automatisch im Docker-Volume `sorter-data` angelegt. Kein Datenbankordner auf dem NAS muss manuell erstellt oder berechtigt werden. Das Volume bleibt bei Container-Neuerstellung erhalten.
 
 ### 2. NAS-Freigabe und Rechte (einmalig)
 
@@ -45,14 +44,17 @@ Bei Nutzung eines anderen freigegebenen Ordners den ersten Bind-Mount in `docker
 ```yaml
     volumes:
       - /volume1/FotosArchiv:/photos
-      - ./storage/data:/data
+      - sorter-data:/data
+
+volumes:
+  sorter-data:
 ```
 
-`FotosArchiv` ist ein Beispiel, nicht dein tatsächlicher Freigabename. Beide Hostverzeichnisse müssen vorhanden sein. **Nie** die komplette Volume-Wurzel `/volume1` oder DSM-Systempfade einbinden. In der Web-UI werden später relative Pfade unter `/photos` gewählt. Quellen und Ziel müssen getrennte Unterordner sein.
+`FotosArchiv` ist ein Beispiel, nicht dein tatsächlicher Freigabename. Der Fotoordner muss vorhanden sein; das Datenbank-Volume legt Docker an. **Nie** die komplette Volume-Wurzel `/volume1` oder DSM-Systempfade einbinden. In der Web-UI werden später relative Pfade unter `/photos` gewählt. Quellen und Ziel müssen getrennte Unterordner sein.
 
-Der Container läuft ohne Root-Rechte. Die Compose-Vorgabe `user: "1000:1000"` ist numerisch die Image-Identität, nicht zwingend dein DSM-Dienstkonto. Bestimme UID und GID des tatsächlichen eingeschränkten Kontos (optional per SSH `id NAME_DES_DIENSTKONTOS`) und ersetze bei Bedarf ausschließlich die `user`-Zeile. Gib dem Konto über DSM explizite Lese-/Schreibrechte auf Datenbank, Quelle und Ziel entsprechend dem gewünschten Betrieb. Nur Leserrechte an Quellen für Kopieren; Verschieben benötigt zusätzlich Rechte zum Entfernen der Quelldateien. Keine Freigabe mit `chmod 777`, kein Docker-Socket, kein Betrieb als root.
+Der Container läuft mit dem im Image festgelegten eingeschränkten Benutzer. **Keine `user:`-, UID-/GID- oder PUID-/PGID-Angaben in Compose erforderlich.** Die Datenbankrechte werden bei der Erstellung des Docker-Volumes automatisch übernommen. Bei einer externen NAS-Fotofreigabe gelten weiterhin die DSM-Datei-/ACL-Rechte: Der interne Containerbenutzer (numerisch 1000:1000, nur zur Rechte-Diagnose) benötigt Lese-/Durchgangsrechte für Quellen und Schreibrechte im Ziel. Verschieben benötigt zusätzlich Löschrechte an den Quellen. Nur bei tatsächlich fehlenden Fotorechten gezielt die Freigabe prüfen; kein `chmod 777`, kein pauschales Ändern der Foto-Eigentümer, kein Root-Betrieb.
 
-Erstanlage von Benutzer, Scanordnern und Sortierregeln erfolgt ausschließlich in der Web-UI; das Mounting von Hostpfaden und die Host-UID/GID bleiben aus technischen Gründen einmalige Docker-Einstellungen.
+Erstanlage von Benutzer, Scanordnern und Sortierregeln erfolgt ausschließlich in der Web-UI; nur die Zuordnung des Foto-Mounts erfolgt einmalig in Compose.
 
 ### 3. Projekt erstellen
 
@@ -68,7 +70,7 @@ Die direkte Portbindung erlaubt Verbindungen an den Host-Interfaces. Port 8091 *
 
 ## Installation: Docker Compose (CLI)
 
-Im Ordner mit `docker-compose.yml` und den vorbereiteten persistenten Verzeichnissen:
+Im Ordner mit `docker-compose.yml` und den vorbereiteten Fotoverzeichnissen:
 
 ```sh
 docker compose config --quiet
@@ -85,18 +87,53 @@ ghcr.io/heidelberger2000/fotoarchiv-sortierer:latest
 
 ## Updates – immer `latest`
 
-Keine Versionsnummer in Compose und keine `.env`-Datei. Die interne Versionsnummer im Web-UI/Healthcheck bleibt zur Diagnose erhalten. `pull_policy: always` fordert beim Deploy den aktuellen Image-Tag an. **Ein laufender Container wird dadurch nicht automatisch ersetzt.** Vor einem Update laufende Aufträge beenden, Lesemodus einschalten, Container stoppen und `storage/data` plus Fotos unabhängig sichern; dann:
+Keine Versionsnummer in Compose und keine `.env`-Datei. Die interne Versionsnummer im Web-UI/Healthcheck bleibt zur Diagnose erhalten. `pull_policy: always` fordert beim Deploy den aktuellen Image-Tag an. **Ein laufender Container wird dadurch nicht automatisch ersetzt.** Vor einem Update laufende Aufträge beenden, Lesemodus einschalten, Container stoppen, das persistente Volume `sorter-data` plus Fotos unabhängig sichern; dann:
 
 ```sh
 docker compose pull
 docker compose up -d
 ```
 
-In Synology Container Manager: neues Image herunterladen bzw. aktualisieren, anschließend Projekt mit derselben Compose-Datei neu bereitstellen, sodass der Container wirklich neu erzeugt wird. Ein bloßer Container-Neustart genügt nicht. Falls eine ältere DSM-Compose-Version `pull_policy` nicht akzeptiert, nur diese Zeile entfernen; weiterhin ausdrücklich `latest` herunterladen und neu bereitstellen. Daten-/Foto-Mounts beibehalten, nicht löschen. Bei einem Fehler vorheriges Image per gesichertem Digest und konsistentes Backup wiederherstellen. Kein automatischer unkontrollierter Containerwechsel während laufender Dateioperationen. Kein Docker-Socket für Web-UI-Updates.
+In Synology Container Manager: neues Image herunterladen bzw. aktualisieren, anschließend Projekt mit derselben Compose-Datei neu bereitstellen, sodass der Container wirklich neu erzeugt wird. Ein bloßer Container-Neustart genügt nicht. Falls eine ältere DSM-Compose-Version `pull_policy` nicht akzeptiert, nur diese Zeile entfernen; weiterhin ausdrücklich `latest` herunterladen und neu bereitstellen. Daten-/Foto-Mounts und Projektnamen beibehalten, nicht löschen. Niemals `docker compose down -v` für das produktive Projekt ausführen. Bei einem Fehler vorheriges Image per gesichertem Digest und konsistentes Backup wiederherstellen. Kein automatischer unkontrollierter Containerwechsel während laufender Dateioperationen. Kein Docker-Socket für Web-UI-Updates.
+
+## Fehlerbehebung: SQLite kann die Datenbank nicht öffnen
+
+Ab 1.1.1 behebt die Standard-Compose-Datei die typische Ursache des Startfehlers
+`sqlite3.OperationalError: unable to open database file`: Ein Host-Bind-Mount
+für `/data` kann die im Image gesetzten Berechtigungen verdecken.
+Bei einer Erstinstallation ohne vorhandene Datenbank:
+
+1. Projekt stoppen. Die Zeile `user: "1000:1000"` entfernen (falls noch vorhanden).
+2. Den Foto-Mount unverändert lassen. `./storage/data:/data` durch `sorter-data:/data` ersetzen.
+3. Am Ende der Compose-Datei auf oberster Ebene `volumes:` mit `sorter-data:` ergänzen (siehe vollständige Datei).
+4. Das aktuelle Image `latest` herunterladen und das Projekt neu bereitstellen, nicht nur den Container neu starten.
+5. `http://NAS-IP:8091/health` muss den Status `ok` und mindestens Version 1.1.1 liefern.
+
+**Bestehende Installationen mit Datenbank:** Beim Umstellen vom alten Bind-Mount auf
+das neue Docker-Volume wird eine leere Datenbank erzeugt, sofern die alte Datenbank
+nicht zuvor in das Volume übernommen wurde. Deshalb zuerst stoppen und den
+gesamten alten Ordner `storage/data` sichern. Nicht unüberlegt wechseln oder
+alte Daten löschen; bei funktionierendem Bind-Mount kann dieser mit korrekten
+Rechten zunächst beibehalten werden. Für eine Migration ist ein kontrollierter
+Offline-Transfer der gesicherten Daten in das neue Volume erforderlich.
+
+Für ein Backup des aktuellen Standard-Volumes (CLI im Projektordner, laufende
+Aufträge zuerst beenden; Backup anschließend auf ein unabhängiges Medium kopieren):
+
+```sh
+docker compose stop
+umask 077
+docker compose run --rm --no-deps -T --pull never --entrypoint tar sorter -C /data -czf - . > sorter-data-backup.tgz
+docker compose up -d
+```
+
+Backup nach erfolgreichem Befehl prüfen, geschützt aufbewahren und die
+Wiederherstellung separat testen. Eine neue Fehlermeldung im Containerlog nennt
+bei unbeschreibbarem Datenbankpfad auch dessen Eigentümer, Modus und Prozessidentität.
 
 ## Für Entwickler / GitHub-Publikation
 
-Der Workflow `.github/workflows/docker-image.yml` prüft Python-Tests, JavaScript und Compose, baut und startet das Image für den Healthcheck, und publiziert nach erfolgreichem Test auf `main` eine Multi-Architektur-Version (linux/amd64, linux/arm64). Pull Requests testen, publizieren aber keine Images. Pushes auf `main` und manuelles Auslösen auf `main` können `latest` aktualisieren. Es wird das GitHub-eigene `GITHUB_TOKEN` mit `packages: write` benutzt; kein zusätzlicher Secret- oder `.env`-Eintrag ist notwendig. Die GitHub-Actions-Ausführungsberechtigungen müssen im Repository erlaubt sein.
+Der Workflow `.github/workflows/docker-image.yml` prüft Python-Tests, JavaScript und Compose, baut und startet die tatsächliche Standard-Compose-Konfiguration ohne Benutzerangabe, prüft persistenten Datenbankinhalt nach Container-Neuerstellung sowie einen absichtlich schreibgeschützten Datenbank-Mount, und publiziert nach erfolgreichem Test auf `main` eine Multi-Architektur-Version (linux/amd64, linux/arm64). Pull Requests testen, publizieren aber keine Images. Pushes auf `main` und manuelles Auslösen auf `main` können `latest` aktualisieren. Es wird das GitHub-eigene `GITHUB_TOKEN` mit `packages: write` benutzt; kein zusätzlicher Secret- oder `.env`-Eintrag ist notwendig. Die GitHub-Actions-Ausführungsberechtigungen müssen im Repository erlaubt sein.
 
 **Erstveröffentlichung** (nur Eigentümer des Repositorys):
 

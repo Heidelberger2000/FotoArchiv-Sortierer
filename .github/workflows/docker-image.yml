@@ -42,17 +42,35 @@ jobs:
         run: |
           node --check app/static/app.js
           docker compose config --quiet
-      - name: Build runtime and verify health
+      - name: Build runtime and verify default Compose installation
+        shell: bash
         run: |
           set -eu
           docker build --pull -t fotoarchiv-sortierer:ci .
-          docker run -d --name fotoarchiv-ci --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,size=64m --tmpfs /data:rw,uid=1000,gid=1000,mode=0700 -p 127.0.0.1:18080:8080 fotoarchiv-sortierer:ci
-          trap 'docker logs fotoarchiv-ci; docker rm -f fotoarchiv-ci' EXIT
-          for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:18080/health; then exit 0; fi
-            sleep 2
-          done
-          exit 1
+          cat > "$RUNNER_TEMP/compose-ci.yml" <<'YAML'
+          services:
+            sorter:
+              image: fotoarchiv-sortierer:ci
+              pull_policy: never
+          YAML
+          compose=(docker compose -p fotoarchiv-ci -f docker-compose.yml -f "$RUNNER_TEMP/compose-ci.yml")
+          trap '"${compose[@]}" logs; "${compose[@]}" down -v' EXIT
+          "${compose[@]}" up -d --wait --wait-timeout 90
+          curl -fsS http://127.0.0.1:8091/health
+          "${compose[@]}" exec -T sorter python -c "import os,sqlite3; assert os.geteuid()!=0; db=sqlite3.connect('/data/sorter.sqlite3'); db.execute(\"UPDATE settings SET value='ci-persisted' WHERE key='developer'\"); db.commit(); db.close()"
+          "${compose[@]}" up -d --force-recreate --wait --wait-timeout 90
+          curl -fsS http://127.0.0.1:8091/health
+          "${compose[@]}" exec -T sorter python -c "import sqlite3; db=sqlite3.connect('/data/sorter.sqlite3'); assert db.execute(\"SELECT value FROM settings WHERE key='developer'\").fetchone()[0]=='ci-persisted'; assert db.execute(\"SELECT count(*) FROM users WHERE username='admin'\").fetchone()[0]==1"
+      - name: Verify actionable error for read-only database mount
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/readonly-data"
+          if docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,size=64m --mount "type=bind,source=$RUNNER_TEMP/readonly-data,target=/data,readonly" fotoarchiv-sortierer:ci > "$RUNNER_TEMP/storage-error.log" 2>&1; then
+            echo "Unexpected startup with read-only data directory" >&2
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/storage-error.log"
+          grep -q 'Datenbank-Speicher nicht verfügbar' "$RUNNER_TEMP/storage-error.log"
   publish:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

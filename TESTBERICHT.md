@@ -1,24 +1,33 @@
-# Prüfbericht – 26.12.2026 – Grundversion 1.1.0
+# Prüfbericht – 27.12.2026 – Version 1.1.1
 
-Ausgeführt in der Entwicklungsumgebung mit Python 3.12.16, FastAPI 0.141.1, Uvicorn 0.52.1, Pillow 13.0.0, httpx 0.28.1:
+Lokale Regressionstests:
 
 ```text
 $ python3 -m unittest discover -s tests -v
-Ran 16 tests in 3.369s
+Ran 20 tests in 4.296s
 
 OK
 ```
 
-Die Tests prüfen Authentifizierung, erzwungenen Passwortwechsel, Rollen, CSRF, Moduswechsel, verifiziertes Kopieren/Verschieben, Kollisionen, nachträglich veränderte Dateien, Duplikate, Symlinks und Pfadüberlappung, Bildgrößenlimit für 108-MP-Header, NAS-Systemverzeichnisse und API/Healthcheck. Die FastAPI-TestClient-Bibliothek meldet einen Deprecation-Hinweis für httpx; es trat kein Testfehler auf.
+Alle bisherigen 16 Tests bestanden. Vier zusätzliche Prüfungen decken frische
+SQLite-Datenbank, Erhaltung vorhandener Benutzerdaten/Einstellungen bei Neustart,
+Zugriffsfehler mit Diagnose, SQLite-Verbindungsfehler ohne Datenverlust und
+Ablehnung eines Datenbank-Symlinks ab. Ein Deprecation-Hinweis des FastAPI-TestClients
+ist vorhanden, verursacht aber keinen Testfehler.
 
-Python-Kompilation, JavaScript-Syntax (`node --check app/static/app.js`) und statisches YAML-Parsing erfolgreich. Originalauszug:
+JavaScript-Syntax: `node --check app/static/app.js` erfolgreich.
 
-```text
-Compose/Workflow YAML statisch geprüft: latest, pull_policy, non-root, persistente Mounts, Publish nach Tests – OK
-HTTP /health: 200 {"status":"ok","version":"1.1.0"}
-INFO:     FotoArchiv Sortierer 1.1.0 gestartet; Lesemodus aktiv.
-```
+Docker- und Compose-Abnahme in GitHub Actions: Original-Compose-Datei mit
+lokal gebautem Testimage, automatisch angelegtem benannten Volume,
+keiner expliziten Benutzerangabe, Non-Root-Status, HTTP-Healthcheck,
+persistenten SQLite-Einstellungen nach Container-Neuerstellung und
+Negativtest mit Read-only-Datenbank-Mount.
+Die Publikation von `latest` für AMD64/ARM64 erfolgt nach erfolgreichen Tests.
+Den konkreten Workflow-Status auf GitHub prüfen.
 
-Der Uvicorn-Prozess wurde lokal gestartet und über echte HTTP-Anfragen angesprochen. Eigenprüfung bezüglich Dateikollisionen, Pfadvalidierung, Persistenz, Netzwerkport, Build-Kontext, CI-Publish-Bedingung und Berechtigungen vorgenommen.
-
-Das öffentliche Repository wurde angelegt. Bei Erstellung dieses Berichts sind der tatsächliche Actions-Lauf, die GHCR-Paket-Sichtbarkeit und der anonyme Pull noch nicht bestätigt. Docker-CLI, Daemon, Ziel-NAS und visuelles UI-Testsystem fehlen; Image-Build, effektive Compose-Validierung und Multiarch-Push sind in GitHub Actions als Prüfungen vorgesehen. Kein abgeschlossener CVE-Scan oder unabhängiges GPT-6.3-Astra-Review. Vor produktivem Betrieb NAS-Berechtigungen, unterstütztes Dateisystem und Restore testen.
+Eigenprüfung: Startpfad, Volume-Persistenz, Fehlermeldung, Fortbestand der
+Non-Root-Härtung, unveränderte Fotomounts, Port 8091, keine .env und latest.
+Docker-Daemon und echtes Synology-Zielsystem fehlen lokal. Keine Prüfung der
+tatsächlichen NAS-Foto-ACLs, kein abgeschlossener CVE-Scan und kein bestätigtes
+unabhängiges GPT-6.3-Astra-Review. Vor produktivem Betrieb Testfotos,
+Sicherung und Wiederherstellung prüfen.

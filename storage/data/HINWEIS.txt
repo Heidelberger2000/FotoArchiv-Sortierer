@@ -1,1 +1,1 @@
-Persistente SQLite-Datenbank. Nie in Git veröffentlichen; vor Updates sichern.
+Altbestand bis Version 1.1.0. Ab 1.1.1 nutzt die Standard-Compose-Datei das persistente Docker-Volume sorter-data. Bei vorhandener Datenbank zuerst sichern; nicht löschen. Siehe README.md.

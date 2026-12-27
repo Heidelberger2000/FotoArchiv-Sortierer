@@ -13,7 +13,8 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PHOTO_ROOT=/photos DATA_ROOT=/d
 WORKDIR /app
 RUN groupadd -g 1000 fotoarchiv && useradd --no-log-init -u 1000 -g 1000 -M fotoarchiv \
     && mkdir -p /photos/inbox /photos/sorted /data \
-    && chown -R 1000:1000 /photos /data && chmod 700 /data
+    && printf "FotoArchiv Sortierer\n" > /data/.fotoarchiv-volume \
+    && chown -R 1000:1000 /photos /data && chmod 700 /data && chmod 600 /data/.fotoarchiv-volume
 COPY --from=build /opt/venv /opt/venv
 COPY --chown=1000:1000 app/ /app/app/
 COPY LICENSE /app/LICENSE

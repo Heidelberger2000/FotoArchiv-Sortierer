@@ -8,6 +8,7 @@ import os
 import re
 import secrets
 import sqlite3
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -16,8 +17,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from . import sorter
 
-VERSION='1.1.0'
-RELEASE='2026-12-26'
+VERSION='1.1.1'
+RELEASE='2026-12-27'
 ROOT=Path(os.environ.get('PHOTO_ROOT','/photos')).resolve()
 DATA=Path(os.environ.get('DATA_ROOT','/data')).resolve()
 SECURE_COOKIE=os.environ.get('SECURE_COOKIE','0')=='1'
@@ -32,10 +33,10 @@ LOG=logging.getLogger('uvicorn.error')
 @contextlib.contextmanager
 def db():
     con=sqlite3.connect(DATA/'sorter.sqlite3',timeout=30)
-    con.row_factory=sqlite3.Row
-    con.execute('PRAGMA foreign_keys=ON')
-    con.execute('PRAGMA busy_timeout=30000')
     try:
+        con.row_factory=sqlite3.Row
+        con.execute('PRAGMA foreign_keys=ON')
+        con.execute('PRAGMA busy_timeout=30000')
         with con: yield con
     finally: con.close()
 
@@ -58,10 +59,45 @@ def audit(con,user,event,detail=''):
     con.execute('INSERT INTO audit(ts,username,event,detail) VALUES(?,?,?,?)',(now(),user,event,detail))
     LOG.info('Ereignis: %s', event)
 
-def init():
-    global MODE
+def storage_error(exc):
+    try:
+        info=DATA.stat()
+        attributes=f'Eigentümer {info.st_uid}:{info.st_gid}, Modus {info.st_mode & 0o777:04o}'
+    except OSError:
+        attributes='Ordnerstatus nicht verfügbar'
+    return RuntimeError(
+        f'Datenbank-Speicher nicht verfügbar: {DATA} ({attributes}; '
+        f'Prozess {os.geteuid()}:{os.getegid()}). '
+        f'Das persistente Docker-Volume sorter-data muss unter /data beschreibbar sein. '
+        f'Vorhandene Daten nicht löschen. Ursache: {exc}'
+    )
+
+def prepare_storage():
     DATA.mkdir(parents=True,exist_ok=True,mode=0o700)
+    # Verify actual write access, not just access bits (NAS ACLs and RO mounts).
+    with tempfile.NamedTemporaryFile(prefix='.fotoarchiv-writecheck-',dir=DATA) as probe:
+        probe.write(b'1')
+        probe.flush()
+    database=DATA/'sorter.sqlite3'
+    if database.is_symlink():
+        raise OSError('Symbolischer Link für SQLite-Datenbank unzulässig')
+    if database.exists():
+        if not database.is_file():
+            raise OSError('SQLite-Datenbankpfad ist keine reguläre Datei')
+        with database.open('r+b'):
+            pass
+
+def init():
     if not ROOT.is_dir(): raise RuntimeError(f'Foto-Stammverzeichnis fehlt: {ROOT}')
+    try:
+        prepare_storage()
+        init_database()
+    except (OSError, sqlite3.OperationalError) as exc:
+        raise storage_error(exc) from exc
+    LOG.info('FotoArchiv Sortierer %s gestartet; Lesemodus aktiv.', VERSION)
+
+def init_database():
+    global MODE
     with db() as c:
         c.execute('PRAGMA journal_mode=WAL')
         c.executescript('''
@@ -86,7 +122,6 @@ def init():
         c.execute('DELETE FROM sessions WHERE expires<?',(now(),))
         MODE='read'
     os.chmod(DATA/'sorter.sqlite3',0o600)
-    LOG.info('FotoArchiv Sortierer %s gestartet; Lesemodus aktiv.', VERSION)
 
 @contextlib.asynccontextmanager
 async def lifespan(app):
