@@ -94,7 +94,7 @@ docker compose pull
 docker compose up -d
 ```
 
-In Synology Container Manager: neues Image herunterladen bzw. aktualisieren, anschließend Projekt mit derselben Compose-Datei neu bereitstellen, sodass der Container wirklich neu erzeugt wird. Ein bloßer Container-Neustart genügt nicht. Falls eine ältere DSM-Compose-Version `pull_policy` nicht akzeptiert, nur diese Zeile entfernen; weiterhin ausdrücklich `latest` herunterladen und neu bereitstellen. Daten-/Foto-Mounts und Projektnamen beibehalten, nicht löschen. Niemals `docker compose down -v` für das produktive Projekt ausführen. Bei einem Fehler vorheriges Image per gesichertem Digest und konsistentes Backup wiederherstellen. Kein automatischer unkontrollierter Containerwechsel während laufender Dateioperationen. Kein Docker-Socket für Web-UI-Updates.
+In Synology Container Manager: neues Image herunterladen bzw. aktualisieren, anschließend Projekt mit derselben Compose-Datei neu bereitstellen, sodass der Container wirklich neu erzeugt wird. Ein bloßer Container-Neustart genügt nicht. Die Standarddatei enthält keine `cpus`-Angabe, da diese von manchen DSM-Compose-Versionen nicht akzeptiert wird. Falls eine ältere DSM-Compose-Version `pull_policy` nicht akzeptiert, nur diese Zeile entfernen; weiterhin ausdrücklich `latest` herunterladen und neu bereitstellen. Daten-/Foto-Mounts und Projektnamen beibehalten, nicht löschen. Niemals `docker compose down -v` für das produktive Projekt ausführen. Bei einem Fehler vorheriges Image per gesichertem Digest und konsistentes Backup wiederherstellen. Kein automatischer unkontrollierter Containerwechsel während laufender Dateioperationen. Kein Docker-Socket für Web-UI-Updates.
 
 ## Fehlerbehebung: SQLite kann die Datenbank nicht öffnen
 

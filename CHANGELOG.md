@@ -2,6 +2,7 @@
 
 ## 1.1.1 – 2026-12-27
 
+- Synology-Kompatibilität: nicht unterstützte `cpus`-Angabe aus der Standard-Compose-Datei entfernt.
 - Keine UID/GID- oder `user:`-Konfiguration in Compose mehr; das Image läuft weiterhin ohne Root-Rechte.
 - Automatisch initialisiertes persistentes Docker-Volume `sorter-data` statt Host-Bind-Mount für SQLite.
 - Verständliche Startdiagnose bei unbeschreibbarem Datenbankpfad; vorhandene Daten werden nicht gelöscht.

@@ -25,7 +25,7 @@ services:
     security_opt:
       - no-new-privileges:true
     mem_limit: 1g
-    cpus: 2.0
+    # Keine cpus-Angabe: kompatibel mit älteren Synology-Compose-Parsern.
     pids_limit: 128
     stop_grace_period: 60s
 
